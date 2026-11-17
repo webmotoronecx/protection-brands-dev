@@ -1,7 +1,7 @@
 {%- comment -%}
   Care Instructions (templates/page.care-instructions.json), under the full-width title bar:
-  breadcrumb, a heading and short intro, then one card per guide (block): a dark tile with a PDF
-  icon (as the SDS cards), the guide's name, what it covers, and View / Download links to the PDF.
+  breadcrumb, a heading and short intro, then one card per guide (block): a small dark PDF tile
+  on the right (as the SDS cards' tile), the guide's name, what it covers, and View / Download links to the PDF.
   A grey note at the bottom links to the warranty claim page.
 
   The PDFs live in Content → Files. A guide's "PDF file name" is the file's name there
@@ -189,12 +189,14 @@
     list-style: none;
   }
 
-  /* Light grey card with a dark tile on top, as the SDS cards (sections/pb-sds-library.liquid). */
+  /* Compact light grey card: the text on the left, a small dark PDF tile on the right (the
+     SDS cards' tile, sections/pb-sds-library.liquid, at icon size). */
   .pb-care-guides__card {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px;
+    padding: 20px;
     border-radius: 6px;
     background: var(--pb-card-bg, #f5f5f5);
     color: #000;
@@ -211,10 +213,13 @@
   }
 
   .pb-care-guides__tile {
+    grid-column: 2;
+    grid-row: 1;
     display: grid;
     place-items: center;
-    aspect-ratio: 285 / 156;
-    border-radius: 4px;
+    width: 56px;
+    height: 56px;
+    border-radius: 6px;
     background:
       radial-gradient(ellipse 70% 120% at 10% 0%, #3a3a3a 0%, transparent 60%),
       linear-gradient(120deg, #1a1a1a 0%, #050505 70%, #000 100%);
@@ -223,21 +228,21 @@
 
   .pb-care-guides__icon {
     display: block;
-    width: clamp(40px, 4vw, 56px);
+    width: 24px;
     height: auto;
     transition: transform 0.3s ease;
   }
 
   .pb-care-guides__card:has(.pb-care-guides__link:hover) .pb-care-guides__icon {
-    transform: translateY(-4px);
+    transform: translateY(-2px);
   }
 
   .pb-care-guides__body {
+    grid-column: 1;
+    grid-row: 1;
     display: flex;
-    flex: 1;
     flex-direction: column;
     gap: 10px;
-    padding: 18px 8px 6px;
   }
 
   .pb-care-guides__label {
