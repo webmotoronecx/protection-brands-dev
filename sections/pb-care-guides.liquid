@@ -1,7 +1,7 @@
 {%- comment -%}
   Care Instructions (templates/page.care-instructions.json), under the full-width title bar:
   breadcrumb, a heading and short intro, then one card per guide (block): a small dark PDF tile
-  on the left (as the SDS cards' tile), the guide's name, what it covers, and View / Download links to the PDF.
+  at the top left (as the SDS cards' tile), the guide's name, what it covers, and View / Download links to the PDF.
   A grey note at the bottom links to the warranty claim page.
 
   The PDFs live in Content → Files. A guide's "PDF file name" is the file's name there
@@ -189,12 +189,12 @@
     list-style: none;
   }
 
-  /* Compact light grey card: a small dark PDF tile on the left (the
-     SDS cards' tile, sections/pb-sds-library.liquid, at icon size), the text beside it. */
+  /* Compact light grey card: a small dark PDF tile at the top left (the
+     SDS cards' tile, sections/pb-sds-library.liquid, at icon size), the text under it. */
   .pb-care-guides__card {
     position: relative;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     gap: 16px;
     padding: 20px;
     border-radius: 6px;
@@ -213,8 +213,8 @@
   }
 
   .pb-care-guides__tile {
-    grid-column: 1;
     grid-row: 1;
+    justify-self: start;
     display: grid;
     place-items: center;
     width: 56px;
@@ -238,8 +238,7 @@
   }
 
   .pb-care-guides__body {
-    grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     display: flex;
     flex-direction: column;
     gap: 10px;
