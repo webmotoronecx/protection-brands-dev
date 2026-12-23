@@ -63,18 +63,55 @@ class PBHeroWatch extends HTMLElement {
   #hiding = false;
   #onChange = () => this.#observe();
 
+  #barObserver;
+  #onSectionChange = () => requestAnimationFrame(() => this.#watchBar());
+
   connectedCallback() {
     this.#observe();
+    this.#watchBar();
     scrollContainerMediaQuery.addEventListener('change', this.#onChange);
+    if (window.Shopify?.designMode) {
+      document.addEventListener('shopify:section:load', this.#onSectionChange);
+      document.addEventListener('shopify:section:unload', this.#onSectionChange);
+      document.addEventListener('shopify:section:reorder', this.#onSectionChange);
+    }
   }
 
   disconnectedCallback() {
     this.#observer?.disconnect();
+    this.#barObserver?.disconnect();
     this.#sentinel?.remove();
     this.#sentinel = undefined;
     this.#header?.classList.remove('is-hidden');
     scrollContainerMediaQuery.removeEventListener('change', this.#onChange);
-    this.closest('.pb-landing-header')?.classList.remove('is-past-hero');
+    document.removeEventListener('shopify:section:load', this.#onSectionChange);
+    document.removeEventListener('shopify:section:unload', this.#onSectionChange);
+    document.removeEventListener('shopify:section:reorder', this.#onSectionChange);
+    const header = this.closest('.pb-landing-header');
+    header?.classList.remove('is-past-hero');
+    header?.style.removeProperty('--pb-announcement-height');
+  }
+
+  /*
+    The announcement bar (sections/header-announcements.liquid) sits in the page flow above
+    the header group's other sections. The dark header is placed against the window, so it
+    starts below the bar by the bar's height (--pb-announcement-height, used in
+    sections/pb-landing-header.liquid) and drops the offset while it is out of sight, when it
+    switches to the compact white bar. Measured with a ResizeObserver, not on scroll.
+  */
+  #watchBar() {
+    const header = this.closest('.pb-landing-header');
+    if (!header) return;
+    this.#barObserver?.disconnect();
+    const bar = document.querySelector('.shopify-section-group-header-group .announcement-bar');
+    if (!bar || bar.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_PRECEDING) {
+      header.style.removeProperty('--pb-announcement-height');
+      return;
+    }
+    this.#barObserver = new ResizeObserver(() => {
+      header.style.setProperty('--pb-announcement-height', `${bar.offsetHeight}px`);
+    });
+    this.#barObserver.observe(bar);
   }
 
   #observe() {

@@ -1,0 +1,542 @@
+{%- comment -%}
+  Announcement bar above the header (header group), with a choice of style:
+  - Rotate: one message at a time, fading every few seconds, with arrows. Horizon's own slider
+    (announcement-bar-component, assets/announcement-bar.js) with the same slide markup as
+    blocks/_announcement.liquid. sections/header-announcements.liquid is left untouched for
+    upstream merges.
+  - Scroll: every message in one line, moving endlessly right to left. A CSS animation that
+    moves only `transform`; <pb-marquee> (assets/pb-marquee.js) pauses it while it is off
+    screen, and it pauses on hover and keyboard focus. With reduced motion it stands still and
+    the messages sit centred, wrapping if they need to.
+
+  The messages are this section's own blocks, not Horizon's theme blocks: a section can't read
+  theme blocks' settings, only render them, and the scroll style needs each message's text.
+
+  The dark header is placed against the window and starts below this bar by its height
+  (assets/pb-header.js, which finds it by .announcement-bar).
+{%- endcomment -%}
+
+{%- liquid
+  assign scroll = false
+  if section.settings.style == 'scroll'
+    assign scroll = true
+  endif
+
+  assign count = 0
+  for block in section.blocks
+    assign plain_text = block.settings.text | strip_newlines | strip_html | strip
+    if plain_text != ''
+      assign count = count | plus: 1
+    endif
+  endfor
+-%}
+
+{% if scroll %}
+  <script type="module" src="{{ 'pb-marquee.js' | asset_url }}"></script>
+{% elsif count > 1 %}
+  <script
+    src="{{ 'announcement-bar.js' | asset_url }}"
+    type="module"
+    fetchpriority="low"
+  ></script>
+{% endif %}
+
+{% render 'contrast-override', background_color: section.settings.background_color, section_id: section.id %}
+
+{%- comment -%}
+  Text colour for every message and the arrows. After contrast-override, so it wins over the
+  colour that snippet picks for the background. A message's own text colour still beats it.
+{%- endcomment -%}
+{%- if section.settings.text_color != blank -%}
+  <style>
+    .color-custom-{{ section.id }},
+    .color-custom-{{ section.id }} .text-block {
+      --color-foreground: {{ section.settings.text_color }};
+      --color-foreground-rgb: {{ section.settings.text_color.rgb }};
+    }
+  </style>
+{%- endif -%}
+
+<div class="section-background color-custom-{{ section.id }}"></div>
+<aside
+  class="announcement-bar pb-announcement-bar{% if scroll %} pb-announcement-bar--scroll{% endif %}{% if section.settings.uppercase %} pb-announcement-bar--uppercase{% endif %} spacing-style section section--{{ section.settings.section_width }} color-custom-{{ section.id }}"
+  style="{% render 'spacing-padding', settings: section.settings %}; --border-bottom-width: {{ section.settings.divider_width }}px;{% if section.settings.divider_color != blank %} --color-border: {{ section.settings.divider_color }};{% endif %} --pb-announcement-font-size: {{ section.settings.font_size }}px;"
+>
+  {%- if scroll -%}
+    {%- comment -%}
+      Two identical halves; the track moves left by half its width, then repeats seamlessly.
+      The loop takes the setting's time per message times the messages in a half, so the speed
+      stays the same however many copies are needed to fill the line.
+      Each half repeats the messages enough times to be wider than the screen. Only the first
+      set of the first half is read out and focusable; the copies are hidden from assistive
+      technology.
+    {%- endcomment -%}
+    {%- liquid
+      assign repeats = 1
+      if count > 0 and count < 4
+        assign repeats = 4 | divided_by: count | plus: 1
+      endif
+    -%}
+    <pb-marquee
+      class="pb-announcement-bar__marquee"
+      style="--pb-announcement-duration: {{ section.settings.scroll_duration | times: repeats | times: count }}s;"
+    >
+      <div class="pb-announcement-bar__track">
+        {%- for half in (1..2) -%}
+          <ul
+            class="pb-announcement-bar__group"
+            {% if half == 2 %}
+              aria-hidden="true"
+            {% endif %}
+          >
+            {%- for r in (1..repeats) -%}
+              {%- assign copy = false -%}
+              {%- if half == 2 or r > 1 -%}
+                {%- assign copy = true -%}
+              {%- endif -%}
+              {%- for block in section.blocks -%}
+                {%- assign plain_text = block.settings.text | strip_newlines | strip_html | strip -%}
+                {%- if plain_text == '' -%}
+                  {%- continue -%}
+                {%- endif -%}
+                <li
+                  class="pb-announcement-bar__item pb-announcement-bar__msg"
+                  {% if block.settings.text_color != blank %}
+                    style="--color: {{ block.settings.text_color }};"
+                  {% endif %}
+                  {% if copy %}
+                    aria-hidden="true"
+                  {% else %}
+                    {{ block.shopify_attributes }}
+                  {% endif %}
+                >
+                  {%- if block.settings.link != blank -%}
+                    <a
+                      class="pb-announcement-bar__link"
+                      href="{{ block.settings.link }}"
+                      {% if copy %}
+                        tabindex="-1"
+                      {% endif %}
+                    >
+                      {{- block.settings.text -}}
+                    </a>
+                  {%- else -%}
+                    <span>{{ block.settings.text }}</span>
+                  {%- endif -%}
+                </li>
+              {%- endfor -%}
+            {%- endfor -%}
+          </ul>
+        {%- endfor -%}
+      </div>
+    </pb-marquee>
+  {%- else -%}
+    <announcement-bar-component
+      class="announcement-bar__slider"
+      {% if count > 1 %}
+        autoplay="{{ section.settings.speed }}" aria-live="polite"
+      {% endif %}
+    >
+      {% if count > 1 %}
+        {% render 'slideshow-arrows', icon_style: 'chevron' %}
+      {% endif %}
+
+      <div class="announcement-bar__slides">
+        {%- assign index = 0 -%}
+        {%- for block in section.blocks -%}
+          {%- assign plain_text = block.settings.text | strip_newlines | strip_html | strip -%}
+          {%- if plain_text == '' -%}
+            {%- continue -%}
+          {%- endif -%}
+          <slideshow-slide
+            ref="slides[]"
+            class="announcement-bar__slide pb-announcement-bar__msg"
+            {% if block.settings.text_color != blank %}
+              style="--color: {{ block.settings.text_color }};"
+            {% endif %}
+            aria-hidden="{% if index == 0 %}false{% else %}true{% endif %}"
+            {{ block.shopify_attributes }}
+          >
+            <p class="announcement-bar__text">{{ block.settings.text }}</p>
+            {%- if block.settings.link != blank -%}
+              <a class="announcement-bar__link" href="{{ block.settings.link }}">
+                <span class="visually-hidden">{{ plain_text }}</span>
+              </a>
+            {%- endif -%}
+          </slideshow-slide>
+          {%- assign index = index | plus: 1 -%}
+        {%- endfor -%}
+      </div>
+    </announcement-bar-component>
+  {%- endif -%}
+</aside>
+
+{% stylesheet %}
+  /* Rotate style: the same as Horizon's announcement bar (sections/header-announcements.liquid). */
+  .announcement-bar {
+    border-block-end: var(--border-bottom-width) solid var(--color-border);
+  }
+
+  .announcement-bar__slider {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    position: relative;
+
+    @media screen and (max-width: 749px) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .announcement-bar__slides {
+    display: grid;
+    grid: [stack] auto / [stack] auto;
+    width: calc(100% - var(--button-size) * 2);
+    max-width: 680px;
+    margin-inline: auto;
+  }
+
+  .announcement-bar__slides > * {
+    grid-area: stack;
+  }
+
+  .announcement-bar__slide {
+    transition: opacity 0.5s ease-in-out, visibility 0.5s ease-in-out;
+    content-visibility: visible;
+    place-content: center;
+
+    &[aria-hidden='true'] {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  .announcement-bar__slider slideshow-arrows {
+    padding: 0;
+    mix-blend-mode: normal;
+  }
+
+  .announcement-bar__slider slideshow-arrows .slideshow-control {
+    color: var(--color-foreground);
+  }
+
+  .announcement-bar__slider .slideshow-control {
+    display: flex;
+    padding: 0;
+    width: var(--button-size);
+    height: var(--button-size);
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    animation: none;
+
+    @media screen and (min-width: 750px) {
+      --slideshow-control-offset: calc((var(--button-size) - var(--icon-size-xs)) / 2);
+
+      .section--page-width &.slideshow-control--previous {
+        transform: translateX(var(--slideshow-control-offset));
+      }
+    }
+  }
+
+  .announcement-bar__slider .slideshow-control .svg-wrapper {
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
+  }
+
+  .announcement-bar__text:first-child {
+    margin: 0;
+  }
+
+  .announcement-bar__link {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Message text, both styles. */
+  .pb-announcement-bar__msg {
+    font-family: var(--font-body--family);
+    font-size: var(--pb-announcement-font-size, 12px);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color, var(--color-foreground));
+  }
+
+  .pb-announcement-bar--uppercase .pb-announcement-bar__msg {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .pb-announcement-bar__msg p {
+    margin: 0;
+    text-align: center;
+  }
+
+  /* Scroll style. Runs the full width of the screen whatever the section width. */
+  .pb-announcement-bar--scroll {
+    grid-template-columns: 1fr;
+  }
+
+  .pb-announcement-bar__marquee {
+    display: block;
+    grid-column: 1 / -1;
+    overflow: hidden;
+  }
+
+  .pb-announcement-bar__track {
+    display: flex;
+    width: max-content;
+    animation: pb-announcement-scroll var(--pb-announcement-duration, 30s) linear infinite;
+  }
+
+  .pb-announcement-bar__marquee.is-paused .pb-announcement-bar__track,
+  .pb-announcement-bar__marquee:hover .pb-announcement-bar__track,
+  .pb-announcement-bar__marquee:focus-within .pb-announcement-bar__track {
+    animation-play-state: paused;
+  }
+
+  .pb-announcement-bar__group {
+    display: flex;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pb-announcement-bar__item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin: 0;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--color, var(--color-foreground));
+  }
+
+  /* A small dot after every message, so the copies read as one endless line. */
+  .pb-announcement-bar__item::after {
+    content: '';
+    width: 4px;
+    height: 4px;
+    margin-inline: 2.5em;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.5;
+  }
+
+  .pb-announcement-bar__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pb-announcement-bar__link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  @keyframes pb-announcement-scroll {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* Standing still: one set of messages, centred, wrapping if needed. */
+  @media (prefers-reduced-motion: reduce) {
+    .pb-announcement-bar__track {
+      width: auto;
+      animation: none;
+      justify-content: center;
+    }
+
+    .pb-announcement-bar__group {
+      flex-wrap: wrap;
+      justify-content: center;
+      row-gap: 0.5em;
+    }
+
+    .pb-announcement-bar__group[aria-hidden='true'],
+    .pb-announcement-bar__item[aria-hidden='true'] {
+      display: none;
+    }
+
+    .pb-announcement-bar__item:last-child::after,
+    .pb-announcement-bar__item:has(+ [aria-hidden='true'])::after {
+      display: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "PB announcement bar",
+  "blocks": [
+    {
+      "type": "announcement",
+      "name": "Message",
+      "settings": [
+        {
+          "type": "inline_richtext",
+          "id": "text",
+          "label": "t:settings.text",
+          "default": "Announce something here"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "t:settings.link"
+        },
+        {
+          "type": "color",
+          "id": "text_color",
+          "label": "t:settings.text_color",
+          "info": "Leave empty to use the bar's text colour."
+        }
+      ]
+    }
+  ],
+  "enabled_on": {
+    "groups": ["header"]
+  },
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "Style",
+      "options": [
+        {
+          "value": "rotate",
+          "label": "Rotate, one message at a time"
+        },
+        {
+          "value": "scroll",
+          "label": "Scroll, all messages in a moving line"
+        }
+      ],
+      "default": "rotate"
+    },
+    {
+      "type": "range",
+      "id": "speed",
+      "label": "Time per message",
+      "min": 2,
+      "max": 10,
+      "default": 5,
+      "unit": "sec",
+      "visible_if": "{{ section.settings.style == 'rotate' }}"
+    },
+    {
+      "type": "range",
+      "id": "scroll_duration",
+      "label": "Time for each message to pass",
+      "info": "Lower is faster.",
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "default": 25,
+      "unit": "sec",
+      "visible_if": "{{ section.settings.style == 'scroll' }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.appearance"
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "t:settings.section_width",
+      "options": [
+        {
+          "value": "page-width",
+          "label": "t:options.page"
+        },
+        {
+          "value": "full-width",
+          "label": "t:options.full"
+        }
+      ],
+      "default": "page-width"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "t:settings.background_color",
+      "default": "#ca0d0d"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "t:settings.text_color",
+      "default": "#ffffff",
+      "info": "For every message and the arrows. A message's own text colour overrides it."
+    },
+    {
+      "type": "range",
+      "id": "font_size",
+      "label": "Text size",
+      "min": 10,
+      "max": 18,
+      "step": 1,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "checkbox",
+      "id": "uppercase",
+      "label": "Uppercase text",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "divider_width",
+      "label": "t:settings.divider_thickness",
+      "min": 0,
+      "max": 5,
+      "step": 0.5,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "color",
+      "id": "divider_color",
+      "label": "t:settings.divider_color",
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ section.settings.divider_width > 0 }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 12
+    }
+  ],
+  "presets": [
+    {
+      "name": "PB announcement bar",
+      "blocks": {
+        "announcement_1": {
+          "type": "announcement"
+        }
+      },
+      "block_order": ["announcement_1"]
+    }
+  ]
+}
+{% endschema %}

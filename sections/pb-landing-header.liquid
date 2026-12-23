@@ -367,10 +367,21 @@
     --pb-header-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     transition: translate 0.35s var(--pb-header-ease);
+
+    /* Below the announcement bar until it switches to the white bar, which happens out of
+       sight (the offset is not transitioned), by then the bar has scrolled away. Height
+       measured by <pb-hero-watch>, assets/pb-header.js. */
+    --pb-header-top: var(--pb-announcement-height, 0px);
+
+    inset-block-start: var(--pb-header-top);
+  }
+
+  .pb-landing-header.is-past-hero {
+    --pb-header-top: 0px;
   }
 
   .pb-landing-header.is-hidden {
-    translate: 0 calc(-100% - 8px);
+    translate: 0 calc(-100% - 8px - var(--pb-header-top, 0px));
     transition-timing-function: ease-in;
   }
 

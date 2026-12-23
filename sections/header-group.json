@@ -37,35 +37,33 @@
       ]
     },
     "header_announcements_9jGBFp": {
-      "type": "header-announcements",
+      "type": "pb-announcement-bar",
       "blocks": {
-        "announcement_BxgCk9": {
-          "type": "_announcement",
+        "announcement_christmas": {
+          "type": "announcement",
           "settings": {
-            "text": "Welcome to our store",
-            "link": "",
-            "font": "var(--font-subheading--family)",
-            "font_size": "0.75rem",
-            "weight": "",
-            "letter_spacing": "normal",
-            "case": "none"
-          },
-          "blocks": {}
+            "text": "We're closed for Christmas from 12pm Wed 23 Dec and reopen Mon 4 Jan. Orders placed now will ship from Mon 4 Jan 2027.",
+            "link": ""
+          }
         }
       },
       "block_order": [
-        "announcement_BxgCk9"
+        "announcement_christmas"
       ],
-      "name": "t:names.announcement_bar",
       "settings": {
         "speed": 5,
         "section_width": "page-width",
-        "divider_width": 1,
-        "padding-block-start": 15,
-        "padding-block-end": 15,
-        "divider_color": "{{ settings.color_palette.color3 }}"
-      },
-      "disabled": true
+        "divider_width": 0,
+        "padding-block-start": 12,
+        "padding-block-end": 12,
+        "divider_color": "{{ settings.color_palette.color3 }}",
+        "background_color": "#ca0d0d",
+        "style": "scroll",
+        "scroll_duration": 30,
+        "text_color": "#ffffff",
+        "font_size": 12,
+        "uppercase": true
+      }
     },
     "header_section": {
       "type": "header",
@@ -129,8 +127,8 @@
     }
   },
   "order": [
-    "pb_header",
     "header_announcements_9jGBFp",
+    "pb_header",
     "header_section"
   ]
 }
